@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Loop invariants and termination measures for verified FIPS 180-4 SHA-256.
+-- Author: quantumkets385 | Field notes & benchmarks: https://x.com/quantum_ket
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌
+from Rattle.sha256.crate.given use
+    compress_at-given, digest_to_hex-given, impl-Sha256-finalize-given,
+    impl-Sha256-update-given
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub compress_at {𝓁} : compress_at-given {𝓁, _}
+compress_at = record {
+  loop-i = λ now. (now.i ≤ 16) × (length now.w ≡ 64);
+  loop-i-measure = λ now. 16 - now.i;
+  loop-t = λ now. (16 ≤ now.t) × (now.t ≤ 64) × (length now.w ≡ 64);
+  loop-t-measure = λ now. 64 - now.t;
+  loop-r = λ now. (now.r ≤ 64) × (now.r % 8 ≡ 0) × (length now.w ≡ 64);
+  loop-r-measure = λ now. 64 - now.r;
+}
+
+abbrev pub digest_to_hex {𝓁} : digest_to_hex-given {𝓁, _}
+digest_to_hex = record {
+  loop-i = λ now. (now.i ≤ 32) × (length now.out ≡ 64);
+  loop-i-measure = λ now. 32 - now.i;
+}
+
+abbrev pub impl-Sha256-update {𝓁} : impl-Sha256-update-given {𝓁, _}
+impl-Sha256-update = record {
+  loop-i = λ now.
+    (now.i ≤ now.len)
+    × (now.self.old.buf_len + now.len < 64)
+    × (length now.self.old.buf ≡ 64)
+    × (length now.self.old.state ≡ 8);
+  loop-i-measure = λ now. now.len - now.i;
+  loop-j = λ now.
+    (now.j ≤ now.need)
+    × (now.self.old.buf_len + now.need ≡ 64)
+    × (now.need ≤ now.len)
+    × (length now.self.old.buf ≡ 64)
+    × (length now.self.old.state ≡ 8);
+  loop-j-measure = λ now. now.need - now.j;
+  loop-len = λ now.
+    (now.pos ≤ now.len)
+    × (now.self.old.buf_len ≡ 0)
+    × (length now.self.old.buf ≡ 64)
+    × (length now.self.old.state ≡ 8);
+  loop-len-measure = λ now. now.len - now.pos;
+  loop-m = λ now.
+    (now.m ≤ now.rem)
+    × (now.rem < 64)
+    × (now.pos + now.rem ≡ now.len)
+    × (length now.self.old.buf ≡ 64)
+    × (length now.self.old.state ≡ 8);
+  loop-m-measure = λ now. now.rem - now.m;
+}
+
+abbrev pub impl-Sha256-finalize {𝓁} : impl-Sha256-finalize-given {𝓁, _}
+impl-Sha256-finalize = record {
+  loop-idx = λ now. (now.idx ≤ 64) × (length now.self.buf ≡ 64) × (length now.self.state ≡ 8);
+  loop-idx-measure = λ now. 64 - now.idx;
+  loop-idx-2 = λ now. (now.idx ≤ 56) × (length now.self.buf ≡ 64) × (length now.self.state ≡ 8);
+  loop-idx-2-measure = λ now. 56 - now.idx;
+  loop-b = λ now. (now.b ≤ 8) × (length now.self.buf ≡ 64) × (length now.len_bytes ≡ 8) × (length now.self.state ≡ 8);
+  loop-b-measure = λ now. 8 - now.b;
+  loop-w_idx = λ now. (now.w_idx ≤ 8) × (length now.digest ≡ 32) × (length now.self.state ≡ 8);
+  loop-w_idx-measure = λ now. 8 - now.w_idx;
+}

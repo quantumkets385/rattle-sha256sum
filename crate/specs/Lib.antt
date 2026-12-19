@@ -1,0 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub from Rattle.std.specs.System.Fs.Clauses use IsPath
+from RattleDescriptions.Io.Sessions use Log
+
+abbrev pub AnyIo : Log → Type 0
+AnyIo _ = Unit {0}

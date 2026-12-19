@@ -1,0 +1,200 @@
+{
+  "timestamp_utc": "2026-12-19T11:27:17Z",
+  "rattle_commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "rattle_stage5_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+  "rattle_sha256sum_elf_sha256": "7e40f9d2e1ffb3a6f0b4421f12254a3f6b17f093eaf1136b6b1a8bc50e431973",
+  "rattle_sha256sum_stripped_sha256": "febeea34819e41cd620ae8292137cafc4351e42ba0427d247b8e200802d37ed8",
+  "machine": {
+    "gcp_type": "n2-custom-12-65536",
+    "vcpu": 12,
+    "cpu_model": "Intel(R) Xeon(R) CPU @ 2.80GHz",
+    "cpu_flags_relevant": [
+      "aes",
+      "avx2",
+      "avx512bw",
+      "avx512f",
+      "avx512vl",
+      "bmi2"
+    ],
+    "sha_ni_present": false,
+    "kernel": "7.0.0-1021-gcp"
+  },
+  "versions": {
+    "gnu_sha256sum": "sha256sum (GNU coreutils) 9.4",
+    "go": "go version go1.22.2 linux/amd64",
+    "python": "Python 3.12.3"
+  },
+  "verification": {
+    "nist_vectors_passed": 5,
+    "boundary_sizes_passed": 20,
+    "file_100mib_match": "0b3e9262f69734e0e3da997ab5f4fa6e48a03101d35e50c4c4c89a89f1e990bb  bench_100m.bin",
+    "diffs_across_all_5_impls": 0
+  },
+  "benchmarks": [
+    {
+      "id": "rattle_o3",
+      "label": "rattle-sha256sum (-O3 verified scalar)",
+      "notes": "Static-PIE, 0 libc, 0 assembly, 0 unsafe, #![total] SHA-256 core + #![never_panics] CLI",
+      "binary_bytes_unstripped": 130072,
+      "binary_bytes_stripped": 116040,
+      "startup_empty_stdin": {
+        "runs": 25,
+        "median_ms": 1.107,
+        "min_ms": 1.03,
+        "max_ms": 1.408,
+        "median_rss_kib": 264,
+        "max_rss_kib": 264
+      },
+      "file_1mib": {
+        "runs": 15,
+        "median_ms": 5.524,
+        "min_ms": 5.42,
+        "max_ms": 5.741,
+        "median_rss_kib": 264,
+        "max_rss_kib": 264,
+        "throughput_mib_s": 181.0
+      },
+      "file_100mib": {
+        "runs": 7,
+        "median_ms": 404.171,
+        "min_ms": 403.13,
+        "max_ms": 405.099,
+        "median_rss_kib": 264,
+        "max_rss_kib": 264,
+        "throughput_mib_s": 247.4
+      }
+    },
+    {
+      "id": "gnu_sha256sum",
+      "label": "GNU sha256sum (coreutils 9.4 / OpenSSL AVX2)",
+      "notes": "Dynamically linked to libc.so.6 + libcrypto.so.3 (OpenSSL AVX2 assembly)",
+      "binary_bytes_unstripped": 39336,
+      "binary_bytes_stripped": 39336,
+      "startup_empty_stdin": {
+        "runs": 25,
+        "median_ms": 2.229,
+        "min_ms": 2.119,
+        "max_ms": 2.516,
+        "median_rss_kib": 3768,
+        "max_rss_kib": 3768
+      },
+      "file_1mib": {
+        "runs": 15,
+        "median_ms": 5.027,
+        "min_ms": 4.946,
+        "max_ms": 5.256,
+        "median_rss_kib": 3768,
+        "max_rss_kib": 3768,
+        "throughput_mib_s": 198.9
+      },
+      "file_100mib": {
+        "runs": 7,
+        "median_ms": 257.103,
+        "min_ms": 256.157,
+        "max_ms": 258.211,
+        "median_rss_kib": 3768,
+        "max_rss_kib": 3768,
+        "throughput_mib_s": 388.9
+      }
+    },
+    {
+      "id": "go_sha256",
+      "label": "Go crypto/sha256 (go1.22.2 AVX2 asm)",
+      "notes": "Uses hand-written Go amd64 AVX2 assembly (sha256block_amd64.s)",
+      "binary_bytes_unstripped": 2013913,
+      "binary_bytes_stripped": 1319064,
+      "startup_empty_stdin": {
+        "runs": 25,
+        "median_ms": 2.035,
+        "min_ms": 1.871,
+        "max_ms": 2.166,
+        "median_rss_kib": 1788,
+        "max_rss_kib": 1788
+      },
+      "file_1mib": {
+        "runs": 15,
+        "median_ms": 5.265,
+        "min_ms": 5.114,
+        "max_ms": 5.546,
+        "median_rss_kib": 1788,
+        "max_rss_kib": 1900,
+        "throughput_mib_s": 189.9
+      },
+      "file_100mib": {
+        "runs": 7,
+        "median_ms": 290.152,
+        "min_ms": 289.257,
+        "max_ms": 290.988,
+        "median_rss_kib": 1900,
+        "max_rss_kib": 1900,
+        "throughput_mib_s": 344.6
+      }
+    },
+    {
+      "id": "go_sha256_purego",
+      "label": "Go crypto/sha256 (-tags=purego scalar)",
+      "notes": "Pure scalar Go baseline (no assembly, apples-to-apples scalar comparison)",
+      "binary_bytes_unstripped": 2013849,
+      "binary_bytes_stripped": 1319064,
+      "startup_empty_stdin": {
+        "runs": 25,
+        "median_ms": 2.102,
+        "min_ms": 1.952,
+        "max_ms": 2.512,
+        "median_rss_kib": 1772,
+        "max_rss_kib": 1788
+      },
+      "file_1mib": {
+        "runs": 15,
+        "median_ms": 5.368,
+        "min_ms": 5.144,
+        "max_ms": 5.541,
+        "median_rss_kib": 1788,
+        "max_rss_kib": 1916,
+        "throughput_mib_s": 186.3
+      },
+      "file_100mib": {
+        "runs": 7,
+        "median_ms": 290.565,
+        "min_ms": 289.437,
+        "max_ms": 291.362,
+        "median_rss_kib": 1900,
+        "max_rss_kib": 1916,
+        "throughput_mib_s": 344.2
+      }
+    },
+    {
+      "id": "python_hashlib",
+      "label": "Python 3.12 hashlib (OpenSSL AVX2)",
+      "notes": "CPython 3.12 runtime + OpenSSL libcrypto.so.3 AVX2 assembly",
+      "binary_bytes_unstripped": null,
+      "binary_bytes_stripped": null,
+      "startup_empty_stdin": {
+        "runs": 25,
+        "median_ms": 24.619,
+        "min_ms": 24.004,
+        "max_ms": 26.313,
+        "median_rss_kib": 14124,
+        "max_rss_kib": 14172
+      },
+      "file_1mib": {
+        "runs": 15,
+        "median_ms": 26.87,
+        "min_ms": 26.598,
+        "max_ms": 28.512,
+        "median_rss_kib": 14260,
+        "max_rss_kib": 14300,
+        "throughput_mib_s": 37.2
+      },
+      "file_100mib": {
+        "runs": 7,
+        "median_ms": 280.284,
+        "min_ms": 278.224,
+        "max_ms": 282.297,
+        "median_rss_kib": 14264,
+        "max_rss_kib": 14300,
+        "throughput_mib_s": 356.8
+      }
+    }
+  ]
+}

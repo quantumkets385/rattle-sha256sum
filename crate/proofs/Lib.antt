@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Proof discharges for verified rattle-sha256sum CLI.
+-- Author: quantumkets385 | Field notes & benchmarks: https://x.com/quantum_ket
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+use Rattle.rattle_sha256sum.crate.needs as needs
+from Rattle.rattle_sha256sum.specs use AnyIo
+from Rattle.std.specs.Lemmas.Fs use ghost_for, may_do, may_start, means_it, was_ok
+from Rattle.std.specs.System.Fs.Clauses use MayDo, MayStart
+from Rattle.std.specs.System.Io use count_of, decode
+from RattleDenotation.Platform use Exchange
+from RattleDescriptions.Io.Known use Session
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleLanguage.Options use all
+from Prim.Native.Nat use ℕ, ◌≤◌
+from native.Bool use ltb, ltb-eq-true_iff
+from std.Bool use ◌&&◌
+from std.List use ◌∷◌
+from std.Path use ap, subst, ◌∙◌, ◌≡◌
+
+pub is_valid_path-loop-rest-preserved {𝓁} : needs.is_valid_path-loop-rest-preserved-goal {𝓁}
+is_valid_path-loop-rest-preserved known others =
+    let first = known.element-rest in
+    let split = first.starts ∙ ap (λ rest. first.value ∷ rest) known.middle-others.ensures.rest in
+    let is_positive = (ltb-eq-true_iff 0 first.value).1 (omega only known.if-first-eq0.is) in
+    known.loop-rest.invariant (ap (all (ltb 0)) split ∙ λ i. is_positive i && others i)
+
+any_do {𝓁} : (file : Session) (Is : Exchange → Type 0) → MayDo (ghost_for {𝓁} AnyIo) file Is
+any_do file Is = may_do (ghost_for AnyIo) AnyIo (means_it AnyIo) file Is λ _ _ _ _ _ _. tt
+
+any_start {𝓁} : MayStart (ghost_for {𝓁} AnyIo)
+any_start = may_start (ghost_for AnyIo) AnyIo (means_it AnyIo) tt λ _ _ _ _ _ _ _. tt
+
+at_most : {result : Result ℕ ℕ} {count size : ℕ} (call : Exchange)
+    → result ≡ decode Ok (λ n. Err n) call.result
+    → result ≡ Ok count
+    → count_of call ≤ size
+    → count ≤ size
+at_most {size = size} call is is_ok =
+    subst (λ answer. count_of (record call { result = answer }) ≤ size)
+      (was_ok (λ n. n) call.result is is_ok)
+
+pub hash_file-read-requires {𝓁} : needs.hash_file-read-requires-goal {𝓁}
+hash_file-read-requires known = record {
+  not_empty = omega only known.ranges-loop-file.buf-length;
+  allowed = any_do known.loop-file.file.session _;
+}
+
+pub hash_file-split_at-requires {𝓁} : needs.hash_file-split_at-requires-goal {𝓁}
+hash_file-split_at-requires known =
+    let it = known.read.ensures.reads in
+    let fits = at_most it.0 it.4 known.in-Ok-read.is it.1.at_most in
+    omega only (fits, known.read.ensures.same_length)

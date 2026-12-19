@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: Apache-2.0
+// Verified FIPS 180-4 SHA-256 CLI built with Anthropic Rattle (-O3)
+// Author: quantumkets385 | Field notes & benchmarks: https://x.com/quantum_ket
+
+//! Streaming SHA-256 checksum utility compatible with GNU `sha256sum`.
+//! Compiles with Rattle's verified `-O3` backend (`#![never_panics]`).
+
+#![never_panics]
+#![targets("x86_64-linux")]
+
+use sha256::{digest_to_hex, Sha256};
+use std::env;
+use std::fs::logged::Logged;
+use std::fs::File;
+use std::io;
+
+const STDIN_FD: u32 = 0;
+const STDOUT_FD: u32 = 1;
+const STDERR_FD: u32 = 2;
+const IO_BUF_LEN: usize = 65536;
+
+const VERSION_TEXT: &[u8] =
+    b"rattle-sha256sum 0.1.0 (FIPS 180-4 SHA-256, verified -O3 Rattle build)\nAuthor: quantumkets385 | Field notes & benchmarks: https://x.com/quantum_ket\n";
+
+const HELP_TEXT: &[u8] =
+    b"Usage: rattle-sha256sum [OPTION]... [FILE]...\nPrint FIPS 180-4 SHA-256 (256-bit) checksums.\n\nWith no FILE, or when FILE is -, read standard input.\n\n  -h, --help     display this help and exit\n  -V, --version  output version information and exit\n";
+
+fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn is_valid_path(text: &[u8]) -> bool
+    ensures { result ≡ true → specs.IsPath text.now }
+{
+    let mut rest = text;
+    while let [first, others @ ..] = rest {
+        if *first == 0 {
+            return false;
+        }
+        rest = others;
+    }
+    text.len() > 0 && text.len() < 4096
+}
+
+#[unconfined]
+fn write_line(digest: &[u8; 32], label: &[u8]) -> bool {
+    let hex = digest_to_hex(digest);
+    if io::write_all(STDOUT_FD, &hex).is_err() {
+        return false;
+    }
+    if io::write_all(STDOUT_FD, b"  ").is_err() {
+        return false;
+    }
+    if io::write_all(STDOUT_FD, label).is_err() {
+        return false;
+    }
+    io::write_all(STDOUT_FD, b"\n").is_ok()
+}
+
+#[unconfined]
+fn hash_stdin() -> bool {
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; IO_BUF_LEN];
+    loop {
+        match io::read(STDIN_FD, &mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                hasher.update(buf.split_at(n).0);
+            }
+            Err(_) => {
+                let _ = io::write_all(STDERR_FD, b"rattle-sha256sum: -: read error\n");
+                return false;
+            }
+        }
+    }
+    let digest = hasher.finalize();
+    write_line(&digest, b"-")
+}
+
+#[unconfined]
+fn hash_file(path_bytes: &[u8]) -> bool {
+    if !is_valid_path(path_bytes) {
+        let _ = io::write_all(STDERR_FD, b"rattle-sha256sum: invalid path\n");
+        return false;
+    }
+    let Ok(path) = String::from_utf8(path_bytes.to_vec()) else {
+        let _ = io::write_all(STDERR_FD, b"rattle-sha256sum: invalid UTF-8 path\n");
+        return false;
+    };
+    let Ok(mut file) = File::open(path) else {
+        let _ = io::write_all(STDERR_FD, b"rattle-sha256sum: ");
+        let _ = io::write_all(STDERR_FD, path_bytes);
+        let _ = io::write_all(STDERR_FD, b": cannot open file\n");
+        return false;
+    };
+
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; IO_BUF_LEN];
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                hasher.update(buf.split_at(n).0);
+            }
+            Err(_) => {
+                let _ = io::write_all(STDERR_FD, b"rattle-sha256sum: ");
+                let _ = io::write_all(STDERR_FD, path_bytes);
+                let _ = io::write_all(STDERR_FD, b": read error\n");
+                return false;
+            }
+        }
+    }
+    let digest = hasher.finalize();
+    write_line(&digest, path_bytes)
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut args = env::args();
+    let _program = args.next_bytes();
+
+    let mut had_file = false;
+    let mut had_error = false;
+    let mut end_opts = false;
+
+    while let Some(arg) = args.next_bytes() {
+        if !end_opts {
+            if bytes_eq(arg, b"--") {
+                end_opts = true;
+                continue;
+            }
+            if bytes_eq(arg, b"-V") || bytes_eq(arg, b"--version") {
+                let _ = io::write_all(STDOUT_FD, VERSION_TEXT);
+                return 0;
+            }
+            if bytes_eq(arg, b"-h") || bytes_eq(arg, b"--help") {
+                let _ = io::write_all(STDOUT_FD, HELP_TEXT);
+                return 0;
+            }
+            if arg.len() > 1 && arg[0] == b'-' {
+                let _ = io::write_all(STDERR_FD, b"rattle-sha256sum: unrecognized option: ");
+                let _ = io::write_all(STDERR_FD, arg);
+                let _ = io::write_all(STDERR_FD, b"\nTry 'rattle-sha256sum --help' for more information.\n");
+                return 2;
+            }
+        }
+
+        had_file = true;
+        let ok = if bytes_eq(arg, b"-") {
+            hash_stdin()
+        } else {
+            hash_file(arg)
+        };
+        if !ok {
+            had_error = true;
+        }
+    }
+
+    if !had_file {
+        if !hash_stdin() {
+            return 1;
+        }
+        return 0;
+    }
+
+    if had_error { 1 } else { 0 }
+}

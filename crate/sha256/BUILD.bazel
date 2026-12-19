@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Verified FIPS 180-4 SHA-256 core library built with Anthropic Rattle
+# Author: quantumkets385 | Field notes & benchmarks: https://x.com/quantum_ket
+
+load("//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "sha256",
+    unproved_tests = ["tests"],
+    visibility = ["//rattle_sha256sum:__subpackages__"],
+    deps = [],
+)
+
+rattle_test(
+    name = "sha256_test",
+    crate = ":sha256",
+    proved = False,
+)

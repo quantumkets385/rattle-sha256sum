@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Streaming and path-validation invariants for verified rattle-sha256sum CLI.
+-- Author: quantumkets385 | Field notes & benchmarks: https://x.com/quantum_ket
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌<◌
+from Rattle.rattle_sha256sum.crate.given use hash_file-given, hash_stdin-given, is_valid_path-given
+from Rattle.rattle_sha256sum.specs use AnyIo
+from Rattle.std.specs.Lemmas.Fs use ghost_for
+from RattleLanguage.Options use all
+from native.Bool use ltb
+from std.Bool use true
+from std.Path use ◌≡◌
+
+abbrev pub is_valid_path {𝓁} : is_valid_path-given {𝓁, _}
+is_valid_path = record {
+  loop-rest = λ now. all (ltb 0) now.rest.now ≡ true → all (ltb 0) now.args.text.now ≡ true;
+}
+
+abbrev pub hash_stdin {𝓁} : hash_stdin-given {𝓁, _}
+hash_stdin = record {
+  loop-buf = λ now. now.hasher.buf_len < 64;
+}
+
+abbrev pub hash_file {𝓁} : hash_file-given {𝓁, _}
+hash_file = record {
+  File-ghosts = record { allows = ghost_for AnyIo };
+  loop-file = λ now. now.hasher.buf_len < 64;
+}
